@@ -6,7 +6,12 @@ from pathlib import Path
 
 from app.parser.tools.evs import EvsWrapper, get_number_of_parameters
 from app.parser.tools.hgar import HGArchive, HGArchiveFile
-from app.parser.tools.text import TextArchive
+from app.parser.tools.text import (
+    TextArchive,
+    TextEntryKey,
+    decode_entry_key,
+    encode_entry_key,
+)
 from app.pipeline.catalog import EvsOverride, TranslationCatalog
 from app.pipeline.transforms import transform_evs, transform_text_archive
 from app.utils.evs import (
@@ -271,6 +276,28 @@ class StreamTransformTests(unittest.TestCase):
         self.assertEqual(
             format_evs_context(0x95, [0]),
             "TYPE: 選択肢 (function_149)",
+        )
+
+    def test_text_entry_key_decode_encode_round_trip(self):
+        # 0x00040101: target=4 (Misato), speaker=1 (Shinji), variant=1
+        key = decode_entry_key(0x00040101)
+        self.assertEqual(
+            key, TextEntryKey(variant_id=1, speaker_id=1, target_id=4, reserved=0)
+        )
+        self.assertEqual(key.to_uint32(), 0x00040101)
+        self.assertEqual(encode_entry_key(speaker_id=2, target_id=1, variant_id=1), 66049)
+
+        archive = TextArchive()
+        archive.entries = [(0x00040101, 0), (0x00010201, 1)]
+        archive.strings = [(1, 1, "普通です。"), (2, 1, "普通よ。")]
+        reloaded = TextArchive()
+        reloaded.open_bytes(archive.serialize())
+        self.assertEqual(
+            reloaded.decoded_entries(),
+            [
+                (TextEntryKey(variant_id=1, speaker_id=1, target_id=4), 0),
+                (TextEntryKey(variant_id=1, speaker_id=2, target_id=1), 1),
+            ],
         )
 
 
