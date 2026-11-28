@@ -115,14 +115,22 @@ class StreamBuilder:
             return refactor_dir
         return self.downloads / "utf8/EVS"
 
+    def _bind_translation_paths(self, name: str) -> list[Path]:
+        refactor_dir = self.downloads / "utf8/refactor" / name
+        if refactor_dir.is_dir():
+            files = sorted(refactor_dir.glob("*.json"))
+            if files:
+                return files
+        return [self.downloads / "utf8/game" / f"{name}.json"]
+
     def _validate_inputs(self) -> None:
         required = [
             self.source,
             self._evs_override_dir(),
             self.downloads / "utf8/free/info.json",
             self.downloads / "utf8/free/tuto.json",
-            self.downloads / "utf8/game/btimtext.json",
-            self.downloads / "utf8/game/imtext.json",
+            *self._bind_translation_paths("btimtext"),
+            *self._bind_translation_paths("imtext"),
             self.images,
         ]
         missing = [str(path) for path in required if not path.exists()]
@@ -133,8 +141,8 @@ class StreamBuilder:
         generic_paths = [
             self.downloads / "utf8/free/info.json",
             self.downloads / "utf8/free/tuto.json",
-            self.downloads / "utf8/game/btimtext.json",
-            self.downloads / "utf8/game/imtext.json",
+            *self._bind_translation_paths("btimtext"),
+            *self._bind_translation_paths("imtext"),
         ]
         evs_trans = self.downloads / "evs_trans.json"
         if evs_trans.is_file():

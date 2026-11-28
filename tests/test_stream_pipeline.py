@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from app.parser.tools.bind import BindArchive, BindEntry
 from app.parser.tools.evs import EvsWrapper, get_number_of_parameters
 from app.parser.tools.hgar import HGArchive, HGArchiveFile
 from app.parser.tools.text import (
@@ -21,6 +22,7 @@ from app.utils.evs import (
 )
 from scripts.check import discover_translation_files
 from scripts.paratranz.download import combine_evs, process_utf8_json
+from scripts.paratranz.split_bind import split_bind_file
 from scripts.paratranz.split_evs import split_evs_files
 
 
@@ -270,8 +272,8 @@ class StreamTransformTests(unittest.TestCase):
         # Kaworu silhouette ID is 66 (fixed from 65)
         self.assertEqual(get_avatar_and_exp(66, 1), ("kaworu_silhouette", "black_shadow"))
         self.assertEqual(
-            format_evs_context(0x01, [1, 0x0820, 0]),
-            "AVA: 碇シンジ\nEXP: Ｐ真剣\nFLAG: PORTRAIT_SLOT_B",
+            format_evs_context(0x01, [1, 0x0820, 0], bg_filename="f088_03a.zpt"),
+            "AVA: 碇シンジ\nEXP: Ｐ真剣\nFLAG: PORTRAIT_SLOT_B\nBG: 美里家客厅（窗边/阳台） (f088_03a.zpt)",
         )
         self.assertEqual(
             format_evs_context(0x95, [0]),
@@ -299,6 +301,76 @@ class StreamTransformTests(unittest.TestCase):
                 (TextEntryKey(variant_id=1, speaker_id=2, target_id=1), 1),
             ],
         )
+
+    def test_split_bind_deduplicates_annotates_context_and_integrates_with_check(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            t0 = TextArchive()
+            t0.entries = [(encode_entry_key(1, 4, 1), 0)]
+            t0.strings = [(1, 1, "普通です。\n")]
+
+            t1 = TextArchive()
+            t1.entries = [
+                (encode_entry_key(1, 6, 1), 0),
+                (encode_entry_key(2, 1, 1), 1),
+            ]
+            t1.strings = [(1, 1, "普通です。\n"), (2, 1, "普通よ。\n")]
+
+            bind = BindArchive()
+            bind.entries = [
+                BindEntry(t0.serialize()),
+                BindEntry(t1.serialize()),
+            ]
+            bind_path = root / "imtext.bin"
+            bind.save(str(bind_path))
+
+            legacy_dir = root / "legacy" / "game"
+            legacy_dir.mkdir(parents=True)
+            (legacy_dir / "imtext.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "key": "old",
+                            "original": "普通です。\\n",
+                            "translation": "很普通。\\n",
+                            "stage": 3,
+                        }
+                    ],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+
+            downloads = root / "downloads"
+            out_dir = downloads / "utf8" / "refactor" / "imtext"
+            stats = split_bind_file(
+                bind_path=bind_path,
+                translation_source=root / "legacy",
+                legacy_json_name="imtext.json",
+                output_dir=out_dir,
+                prefix="imtext",
+                target_chunk_size=10,
+                clean=True,
+            )
+
+            self.assertEqual(stats, {"files": 1, "entries": 2, "matched": 1, "untranslated": 1})
+            rows = json.loads((out_dir / "imtext.json").read_text("utf-8"))
+            self.assertEqual(rows[0]["original"], "普通です。\\n")
+            self.assertEqual(rows[0]["translation"], "很普通。\\n")
+            self.assertEqual(rows[0]["stage"], 3)
+            self.assertIn("BLOCK: 0, 1", rows[0]["context"])
+            self.assertIn("SPEAKER: 碇シンジ", rows[0]["context"])
+            self.assertIn("TARGET: 葛城ミサト, 冬月コウゾウ", rows[0]["context"])
+
+            process_utf8_json(str(downloads))
+            discovered = dict(discover_translation_files(downloads))
+            self.assertEqual(discovered[out_dir / "imtext.json"], "text")
+
+            catalog = TranslationCatalog.load(
+                [out_dir / "imtext.json"], downloads / "utf8" / "refactor"
+            )
+            self.assertEqual(catalog.generic_for("普通です。\n"), "很普通。\n")
+            self.assertEqual(len(catalog.evs), 0)
 
 
 class HgarRoundTripTests(unittest.TestCase):

@@ -80,13 +80,39 @@ def discover_translation_files(downloads_dir: Path) -> List[Tuple[Path, str]]:
         (downloads_dir / "evs_trans.json", "evs"),
         (downloads_dir / "utf8" / "memtalk.json", "text"),
     ]
-    refactor_evs_files = list(downloads_dir.glob("utf8/refactor/**/*.json"))
+    refactor_dir = downloads_dir / "utf8" / "refactor"
+    refactor_bind_dirs = {"imtext", "btimtext"}
+    refactor_files = (
+        sorted(refactor_dir.rglob("*.json")) if refactor_dir.is_dir() else []
+    )
+    refactor_has_evs = any(
+        path.relative_to(refactor_dir).parts[0] not in refactor_bind_dirs
+        for path in refactor_files
+    )
+    refactor_has_imtext = any(
+        path.relative_to(refactor_dir).parts[0] == "imtext"
+        for path in refactor_files
+    )
+    refactor_has_btimtext = any(
+        path.relative_to(refactor_dir).parts[0] == "btimtext"
+        for path in refactor_files
+    )
+
     patterns = [
         ("utf8/free/**/*.json", "text"),
-        ("utf8/game/**/*.json", "text"),
     ]
-    if refactor_evs_files:
-        patterns.append(("utf8/refactor/**/*.json", "evs"))
+    if refactor_has_imtext:
+        patterns.append(("utf8/refactor/imtext/**/*.json", "text"))
+    else:
+        patterns.append(("utf8/game/imtext.json", "text"))
+    if refactor_has_btimtext:
+        patterns.append(("utf8/refactor/btimtext/**/*.json", "text"))
+    else:
+        patterns.append(("utf8/game/btimtext.json", "text"))
+    if refactor_has_evs:
+        for path in refactor_files:
+            if path.relative_to(refactor_dir).parts[0] not in refactor_bind_dirs:
+                candidates.append((path, "evs"))
     else:
         patterns.append(("utf8/EVS/*/**/*.json", "evs"))
     for pattern, check_type in patterns:
