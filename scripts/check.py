@@ -80,11 +80,15 @@ def discover_translation_files(downloads_dir: Path) -> List[Tuple[Path, str]]:
         (downloads_dir / "evs_trans.json", "evs"),
         (downloads_dir / "utf8" / "memtalk.json", "text"),
     ]
-    patterns = (
+    refactor_evs_files = list(downloads_dir.glob("utf8/refactor/**/*.json"))
+    patterns = [
         ("utf8/free/**/*.json", "text"),
         ("utf8/game/**/*.json", "text"),
-        ("utf8/EVS/cev/**/*.json", "evs"),
-    )
+    ]
+    if refactor_evs_files:
+        patterns.append(("utf8/refactor/**/*.json", "evs"))
+    else:
+        patterns.append(("utf8/EVS/*/**/*.json", "evs"))
     for pattern, check_type in patterns:
         candidates.extend((path, check_type) for path in downloads_dir.glob(pattern))
 

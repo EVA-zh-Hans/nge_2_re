@@ -109,11 +109,16 @@ class StreamBuilder:
         self.stats.timings[name] = time.perf_counter() - started
         print(f"{name}: {self.stats.timings[name]:.3f}s", flush=True)
 
+    def _evs_override_dir(self) -> Path:
+        refactor_dir = self.downloads / "utf8/refactor"
+        if refactor_dir.is_dir():
+            return refactor_dir
+        return self.downloads / "utf8/EVS"
+
     def _validate_inputs(self) -> None:
         required = [
             self.source,
-            self.downloads / "evs_trans.json",
-            self.downloads / "utf8/EVS/cev",
+            self._evs_override_dir(),
             self.downloads / "utf8/free/info.json",
             self.downloads / "utf8/free/tuto.json",
             self.downloads / "utf8/game/btimtext.json",
@@ -126,14 +131,16 @@ class StreamBuilder:
 
     def _load_catalogs(self) -> None:
         generic_paths = [
-            self.downloads / "evs_trans.json",
             self.downloads / "utf8/free/info.json",
             self.downloads / "utf8/free/tuto.json",
             self.downloads / "utf8/game/btimtext.json",
             self.downloads / "utf8/game/imtext.json",
         ]
+        evs_trans = self.downloads / "evs_trans.json"
+        if evs_trans.is_file():
+            generic_paths.insert(0, evs_trans)
         self.translations = TranslationCatalog.load(
-            generic_paths, self.downloads / "utf8/EVS/cev"
+            generic_paths, self._evs_override_dir()
         )
         self.image_catalog = ImageCatalog.load(self.images)
 
@@ -331,15 +338,15 @@ class StreamBuilder:
                 "generic_translations_unmatched": sorted(
                     set(self.translations.generic) - self.translations.used_generic
                 ),
-                "cev_translations": len(self.translations.cev),
-                "cev_translations_matched": len(self.translations.used_cev),
-                "cev_translations_unmatched": [
+                "evs_translations": len(self.translations.evs),
+                "evs_translations_matched": len(self.translations.used_evs),
+                "evs_translations_unmatched": [
                     f"{name}:{index}"
                     for name, index in sorted(
-                        set(self.translations.cev) - self.translations.used_cev
+                        set(self.translations.evs) - self.translations.used_evs
                     )
                 ],
-                "cev_original_mismatches": self.translations.cev_original_mismatches,
+                "evs_original_mismatches": self.translations.evs_original_mismatches,
                 "translated_image_files": self.image_catalog.total_files,
                 "translated_images_unique": unique_images,
                 "translated_image_duplicates": self.image_catalog.duplicate_files,

@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 @dataclass(frozen=True)
-class CevOverride:
+class EvsOverride:
     original: str | None
     translation: str
     source: str
@@ -16,15 +16,15 @@ class CevOverride:
 @dataclass
 class TranslationCatalog:
     generic: dict[str, str]
-    cev: dict[tuple[str, int], CevOverride]
+    evs: dict[tuple[str, int], EvsOverride] = field(default_factory=dict)
     generic_conflicts: list[dict[str, str]] = field(default_factory=list)
     used_generic: set[str] = field(default_factory=set)
-    used_cev: set[tuple[str, int]] = field(default_factory=set)
-    cev_original_mismatches: list[str] = field(default_factory=list)
+    used_evs: set[tuple[str, int]] = field(default_factory=set)
+    evs_original_mismatches: list[str] = field(default_factory=list)
 
     @classmethod
     def load(
-        cls, generic_paths: list[Path], cev_dir: Path
+        cls, generic_paths: list[Path], evs_dir: Path
     ) -> "TranslationCatalog":
         generic: dict[str, str] = {}
         generic_conflicts = []
@@ -52,8 +52,8 @@ class TranslationCatalog:
                         )
                     generic[key] = translation
 
-        cev: dict[tuple[str, int], CevOverride] = {}
-        for path in sorted(cev_dir.rglob("*.json")):
+        evs: dict[tuple[str, int], EvsOverride] = {}
+        for path in sorted(evs_dir.rglob("*.json")):
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, list):
                 continue
@@ -64,20 +64,20 @@ class TranslationCatalog:
             for item in data:
                 if not isinstance(item, dict) or not item.get("translation"):
                     continue
-                entry_index = _parse_cev_entry_index(item)
+                entry_index = _parse_evs_entry_index(item)
                 if entry_index is None or entry_index < 0:
                     continue
                 key = (evs_name, entry_index)
-                override = CevOverride(
+                override = EvsOverride(
                     original=item.get("original"),
                     translation=str(item["translation"]),
                     source=str(path),
                 )
-                previous = cev.get(key)
+                previous = evs.get(key)
                 if previous and previous != override:
-                    raise ValueError(f"conflicting CEV override for {key}: {path}")
-                cev[key] = override
-        return cls(generic=generic, cev=cev, generic_conflicts=generic_conflicts)
+                    raise ValueError(f"conflicting EVS override for {key}: {path}")
+                evs[key] = override
+        return cls(generic=generic, evs=evs, generic_conflicts=generic_conflicts)
 
     def generic_for(self, original: str) -> str | None:
         key = hashlib.md5(original.encode()).hexdigest()
@@ -86,17 +86,17 @@ class TranslationCatalog:
             self.used_generic.add(key)
         return translation
 
-    def cev_for(self, evs_name: str, entry_index: int, original: str) -> str | None:
+    def evs_for(self, evs_name: str, entry_index: int, original: str) -> str | None:
         key = (evs_name.lower(), entry_index)
-        override = self.cev.get(key)
+        override = self.evs.get(key)
         if override is None:
             return None
         if override.original is not None and override.original != original:
-            self.cev_original_mismatches.append(
+            self.evs_original_mismatches.append(
                 f"{override.source}: {evs_name} entry {entry_index} original mismatch"
             )
             return None
-        self.used_cev.add(key)
+        self.used_evs.add(key)
         return override.translation
 
 
@@ -172,7 +172,7 @@ class ImageCatalog:
         return chosen
 
 
-def _parse_cev_entry_index(item: dict) -> int | None:
+def _parse_evs_entry_index(item: dict) -> int | None:
     value = item.get("entry_index")
     if value is None:
         key = item.get("key")

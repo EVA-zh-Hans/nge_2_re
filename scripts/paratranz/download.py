@@ -180,7 +180,8 @@ def merge_function(dest_folder: str = "temp/downloads"):
 def process_utf8_json(dest_folder):
     free_path = os.path.join(dest_folder, "utf8", "free")
     game_path = os.path.join(dest_folder, "utf8", "game")
-    cev_path = os.path.join(dest_folder, "utf8", "EVS", "cev")
+    evs_path = os.path.join(dest_folder, "utf8", "EVS")
+    refactor_path = os.path.join(dest_folder, "utf8", "refactor")
     if os.path.exists(free_path):
         print("Processing JSON files in utf8/free and utf8/game folders...")
         for file in os.listdir(free_path):
@@ -206,19 +207,25 @@ def process_utf8_json(dest_folder):
                         json.dump(data, f, ensure_ascii=False, indent=4)
                     print(f"  Processed: {file_path}")
 
-    if os.path.exists(cev_path):
-        print("Processing split CEV JSON files in utf8/EVS/cev...")
-        for root, _, files in os.walk(cev_path):
-            for file in files:
-                if not file.endswith(".json"):
-                    continue
-                file_path = os.path.join(root, file)
-                with open(file_path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                data = normalize_data(data)
-                with open(file_path, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=4)
-                print(f"  Processed: {file_path}")
+    for base_label, base_path in (("utf8/refactor", refactor_path), ("utf8/EVS", evs_path)):
+        if not os.path.exists(base_path):
+            continue
+        for entry in sorted(os.listdir(base_path)):
+            subdir = os.path.join(base_path, entry)
+            if not os.path.isdir(subdir):
+                continue
+            print(f"Processing split EVS JSON files in {base_label}/{entry}...")
+            for root, _, files in os.walk(subdir):
+                for file in sorted(files):
+                    if not file.endswith(".json"):
+                        continue
+                    file_path = os.path.join(root, file)
+                    with open(file_path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    data = normalize_data(data)
+                    with open(file_path, "w", encoding="utf-8") as f:
+                        json.dump(data, f, ensure_ascii=False, indent=4)
+                    print(f"  Processed: {file_path}")
 
 
 def combine_eboot(dest_folder):
@@ -237,17 +244,19 @@ def combine_eboot(dest_folder):
 
 
 def combine_evs(dest_folder):
-    # Combine the EVS translations
+    # Combine only legacy top-level merged EVS translations; subdirectories hold
+    # per-EVS split files loaded directly by TranslationCatalog.
     evs_path = os.path.join(dest_folder, "raw", "EVS")
     data = []
-    for root, dir, files in os.walk(evs_path):
-        dir[:] = [name for name in dir if name != "cev"]
-        for file in files:
+    if os.path.isdir(evs_path):
+        for file in sorted(os.listdir(evs_path)):
+            file_path = os.path.join(evs_path, file)
+            if not os.path.isfile(file_path):
+                continue
             if not file.endswith(".json"):
                 continue
             if file.startswith("cev"):
                 continue
-            file_path = os.path.join(root, file)
             with open(file_path, "r", encoding="utf-8") as f:
                 data.extend(json.load(f))
     data = normalize_data(data)
