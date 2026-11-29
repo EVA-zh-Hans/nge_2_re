@@ -372,6 +372,66 @@ class StreamTransformTests(unittest.TestCase):
             self.assertEqual(catalog.generic_for("普通です。\n"), "很普通。\n")
             self.assertEqual(len(catalog.evs), 0)
 
+    def test_root_level_promoted_layout_supported_and_deprecated_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            downloads = Path(directory) / "downloads"
+            utf8 = downloads / "utf8"
+            (utf8 / "tev").mkdir(parents=True)
+            (utf8 / "imtext").mkdir(parents=True)
+            (utf8 / "废弃" / "EVS").mkdir(parents=True)
+
+            (utf8 / "tev" / "tev0101.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "key": "tev0101.evs:000010",
+                            "original": "テスト\\n",
+                            "translation": "测试\\n",
+                        }
+                    ],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            (utf8 / "imtext" / "imtext_00.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "key": "old_key",
+                            "original": "普通です。\\n",
+                            "translation": "很普通。\\n",
+                        }
+                    ],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            (utf8 / "废弃" / "EVS" / "tev.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "key": "deprecated",
+                            "original": "テスト\\n",
+                            "translation": "废弃译文\\n",
+                        }
+                    ],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+
+            process_utf8_json(str(downloads))
+            discovered = dict(discover_translation_files(downloads))
+            self.assertEqual(discovered[utf8 / "tev" / "tev0101.json"], "evs")
+            self.assertEqual(discovered[utf8 / "imtext" / "imtext_00.json"], "text")
+            self.assertNotIn(utf8 / "废弃" / "EVS" / "tev.json", discovered)
+
+            catalog = TranslationCatalog.load(
+                [utf8 / "imtext" / "imtext_00.json"], [utf8 / "tev"]
+            )
+            self.assertEqual(catalog.evs_for("tev0101.evs", 10, "テスト\n"), "测试\n")
+            self.assertEqual(catalog.generic_for("普通です。\n"), "很普通。\n")
+
 
 class HgarRoundTripTests(unittest.TestCase):
     def test_duplicate_entries_are_preserved_by_position(self):

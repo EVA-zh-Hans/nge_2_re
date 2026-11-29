@@ -207,7 +207,46 @@ def process_utf8_json(dest_folder):
                         json.dump(data, f, ensure_ascii=False, indent=4)
                     print(f"  Processed: {file_path}")
 
-    hashed_refactor_subdirs = {"imtext", "btimtext"}
+    utf8_root = os.path.join(dest_folder, "utf8")
+    evs_group_dirs = ("a", "b2a", "b2s", "bb", "bs", "cev", "e", "f", "levent", "n", "tev")
+    bind_group_dirs = ("imtext", "btimtext")
+
+    for group in evs_group_dirs:
+        subdir = os.path.join(utf8_root, group)
+        if not os.path.isdir(subdir):
+            continue
+        print(f"Processing split EVS JSON files in utf8/{group}...")
+        for root, _, files in os.walk(subdir):
+            for file in sorted(files):
+                if not file.endswith(".json"):
+                    continue
+                file_path = os.path.join(root, file)
+                with open(file_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                data = normalize_data(data)
+                with open(file_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=4)
+                print(f"  Processed: {file_path}")
+
+    for group in bind_group_dirs:
+        subdir = os.path.join(utf8_root, group)
+        if not os.path.isdir(subdir):
+            continue
+        print(f"Processing split BIND JSON files in utf8/{group}...")
+        for root, _, files in os.walk(subdir):
+            for file in sorted(files):
+                if not file.endswith(".json"):
+                    continue
+                file_path = os.path.join(root, file)
+                with open(file_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                data = normalize_data(data)
+                data = hash_keys_in_data(data)
+                with open(file_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=4)
+                print(f"  Processed: {file_path}")
+
+    hashed_refactor_subdirs = set(bind_group_dirs)
     for base_label, base_path in (("utf8/refactor", refactor_path), ("utf8/EVS", evs_path)):
         if not os.path.exists(base_path):
             continue

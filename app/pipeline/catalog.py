@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,7 +25,7 @@ class TranslationCatalog:
 
     @classmethod
     def load(
-        cls, generic_paths: list[Path], evs_dir: Path
+        cls, generic_paths: list[Path], evs_dir: Path | Sequence[Path]
     ) -> "TranslationCatalog":
         generic: dict[str, str] = {}
         generic_conflicts = []
@@ -52,31 +53,35 @@ class TranslationCatalog:
                         )
                     generic[key] = translation
 
+        evs_dirs = [evs_dir] if isinstance(evs_dir, Path) else list(evs_dir)
         evs: dict[tuple[str, int], EvsOverride] = {}
-        for path in sorted(evs_dir.rglob("*.json")):
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(data, list):
+        for directory in evs_dirs:
+            if not directory.is_dir():
                 continue
-            evs_name = path.stem
-            if not evs_name.lower().endswith(".evs"):
-                evs_name += ".evs"
-            evs_name = evs_name.lower()
-            for item in data:
-                if not isinstance(item, dict) or not item.get("translation"):
+            for path in sorted(directory.rglob("*.json")):
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(data, list):
                     continue
-                entry_index = _parse_evs_entry_index(item)
-                if entry_index is None or entry_index < 0:
-                    continue
-                key = (evs_name, entry_index)
-                override = EvsOverride(
-                    original=item.get("original"),
-                    translation=str(item["translation"]),
-                    source=str(path),
-                )
-                previous = evs.get(key)
-                if previous and previous != override:
-                    raise ValueError(f"conflicting EVS override for {key}: {path}")
-                evs[key] = override
+                evs_name = path.stem
+                if not evs_name.lower().endswith(".evs"):
+                    evs_name += ".evs"
+                evs_name = evs_name.lower()
+                for item in data:
+                    if not isinstance(item, dict) or not item.get("translation"):
+                        continue
+                    entry_index = _parse_evs_entry_index(item)
+                    if entry_index is None or entry_index < 0:
+                        continue
+                    key = (evs_name, entry_index)
+                    override = EvsOverride(
+                        original=item.get("original"),
+                        translation=str(item["translation"]),
+                        source=str(path),
+                    )
+                    previous = evs.get(key)
+                    if previous and previous != override:
+                        raise ValueError(f"conflicting EVS override for {key}: {path}")
+                    evs[key] = override
         return cls(generic=generic, evs=evs, generic_conflicts=generic_conflicts)
 
     def generic_for(self, original: str) -> str | None:

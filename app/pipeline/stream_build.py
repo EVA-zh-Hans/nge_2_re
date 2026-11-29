@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HGAR_DIRS = ("btdemo", "btface", "btl", "chara", "event", "face", "free", "game", "im", "map")
 TEXT_FILES = (Path("free/f2info.bin"), Path("free/f2tuto.bin"))
 BIND_FILES = (Path("btl/btimtext.bin"), Path("game/imtext.bin"))
+EVS_GROUP_DIRS = ("a", "b2a", "b2s", "bb", "bs", "cev", "e", "f", "levent", "n", "tev")
 
 
 @dataclass
@@ -109,24 +110,31 @@ class StreamBuilder:
         self.stats.timings[name] = time.perf_counter() - started
         print(f"{name}: {self.stats.timings[name]:.3f}s", flush=True)
 
-    def _evs_override_dir(self) -> Path:
-        refactor_dir = self.downloads / "utf8/refactor"
+    def _evs_override_dirs(self) -> list[Path]:
+        utf8_dir = self.downloads / "utf8"
+        root_dirs = [utf8_dir / name for name in EVS_GROUP_DIRS if (utf8_dir / name).is_dir()]
+        if root_dirs:
+            return root_dirs
+        refactor_dir = utf8_dir / "refactor"
         if refactor_dir.is_dir():
-            return refactor_dir
-        return self.downloads / "utf8/EVS"
+            return [refactor_dir]
+        return [utf8_dir / "EVS"]
 
     def _bind_translation_paths(self, name: str) -> list[Path]:
-        refactor_dir = self.downloads / "utf8/refactor" / name
-        if refactor_dir.is_dir():
-            files = sorted(refactor_dir.glob("*.json"))
-            if files:
-                return files
+        for candidate in (
+            self.downloads / "utf8" / name,
+            self.downloads / "utf8/refactor" / name,
+        ):
+            if candidate.is_dir():
+                files = sorted(candidate.glob("*.json"))
+                if files:
+                    return files
         return [self.downloads / "utf8/game" / f"{name}.json"]
 
     def _validate_inputs(self) -> None:
         required = [
             self.source,
-            self._evs_override_dir(),
+            *self._evs_override_dirs(),
             self.downloads / "utf8/free/info.json",
             self.downloads / "utf8/free/tuto.json",
             *self._bind_translation_paths("btimtext"),
@@ -148,7 +156,7 @@ class StreamBuilder:
         if evs_trans.is_file():
             generic_paths.insert(0, evs_trans)
         self.translations = TranslationCatalog.load(
-            generic_paths, self._evs_override_dir()
+            generic_paths, self._evs_override_dirs()
         )
         self.image_catalog = ImageCatalog.load(self.images)
 
