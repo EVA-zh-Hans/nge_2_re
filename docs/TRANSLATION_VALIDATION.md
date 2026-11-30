@@ -77,7 +77,7 @@ make check_trans
 | `fullwidth_digits` | warning | 译文中不得出现全角数字 `０` 至 `９`。 |
 | `length_ratio` | warning | 译文字符数不得超过原文字符数的两倍。此规则比较字符数，不比较编码后的字节数。 |
 | `terminology` | warning | 原文命中术语或术语变体时，译文必须包含至少一个允许译法。匹配为区分大小写的字面子串匹配。 |
-| `ellipsis_style` | error / warning | 禁止 `...`、`…?`、`…？`，以及省略号紧邻逗号或句号。原文和译文都只有单个 `…` 时给出 warning，建议使用 `……`。 |
+| `ellipsis_style` | error / warning | 禁止 `...`、单三点 `…` 接问号/叹号（`…？`/`…！`）、省略号接半角 `?`/`!`，以及省略号紧邻逗号、顿号或句号（`，`、`、`、`。`、`,`、`.`）；允许六点 `……？` 和 `……！`。原文和译文都只有单个 `…` 时给出 warning，建议使用 `……`。 |
 | `fullwidth_tilde` | error | 禁止 ASCII `~`，应使用全角 `～`。 |
 | `dash_style` | error | 译文引入的 ASCII `-` 数量不得超过原文；中文破折号应使用 `—`。 |
 | `cjk_latin_spacing` | error | 禁止在中文字符与英文字母或数字之间插入半角空格。 |
