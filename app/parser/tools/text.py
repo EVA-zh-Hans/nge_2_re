@@ -1,11 +1,74 @@
 #!/usr/bin/env python3
+"""Parser and writer for NGE2 ``TEXT`` archives.
 
+Each ``TEXT`` entry pairs a 32-bit lookup key (historically named
+``entry_unknown``) with a string table offset.  Across the game's ``TEXT``
+resources the 32-bit key is packed into four little-endian bytes
+``(byte3 << 24) | (byte2 << 16) | (byte1 << 8) | byte0``:
+
+- ``game/imtext.bin`` & ``btl/btimtext.bin`` (inside ``BIND`` containers):
+  - ``byte0`` (``& 0xFF``): Variant / condition ID (e.g. ``1..207``; affection
+    or state bucket for the same speaker/target pair).
+  - ``byte1`` (``>> 8 & 0xFF``): Speaker character ID (``0`` = narration /
+    generic, ``1..19`` = main character IDs matching ``AVATAR_NAMES_JA``).
+  - ``byte2`` (``>> 16 & 0xFF``): Target character ID (``0`` = none,
+    ``1..19`` = conversation target, ``254`` = wildcard target).
+  - ``byte3`` (``>> 24 & 0xFF``): Reserved (always ``0`` in stock files).
+- ``free/f2info.bin`` & ``free/f2tuto.bin``:
+  - ``byte2`` and ``byte3`` are ``0``; ``byte0`` and ``byte1`` form a 2D index
+    (e.g. info item ID × disclosure level, or tutorial category × page).
+"""
+
+from dataclasses import dataclass
 import os
 import json
 import common
 
+
+@dataclass(frozen=True)
+class TextEntryKey:
+    """Decoded 32-bit ``TEXT`` entry lookup key (``entry_unknown``)."""
+
+    variant_id: int
+    speaker_id: int
+    target_id: int
+    reserved: int = 0
+
+    def to_uint32(self) -> int:
+        return (
+            ((self.reserved & 0xFF) << 24)
+            | ((self.target_id & 0xFF) << 16)
+            | ((self.speaker_id & 0xFF) << 8)
+            | (self.variant_id & 0xFF)
+        )
+
+
+def decode_entry_key(entry_unknown: int) -> TextEntryKey:
+    """Decode a 32-bit ``TEXT`` entry key into its packed byte fields."""
+    return TextEntryKey(
+        variant_id=entry_unknown & 0xFF,
+        speaker_id=(entry_unknown >> 8) & 0xFF,
+        target_id=(entry_unknown >> 16) & 0xFF,
+        reserved=(entry_unknown >> 24) & 0xFF,
+    )
+
+
+def encode_entry_key(
+    speaker_id: int, target_id: int, variant_id: int, reserved: int = 0
+) -> int:
+    """Encode ``(speaker_id, target_id, variant_id, reserved)`` to uint32."""
+    return TextEntryKey(
+        variant_id=variant_id,
+        speaker_id=speaker_id,
+        target_id=target_id,
+        reserved=reserved,
+    ).to_uint32()
+
+
 class TextArchive(object):
     def __init__(self):
+        # List of (entry_unknown, string_index) tuples; use decode_entry_key()
+        # to unpack speaker_id / target_id / variant_id from entry_unknown.
         self.entries = []
         self.strings = []
 
@@ -13,6 +76,13 @@ class TextArchive(object):
 
         self.header_padding = 0
         self.entry_padding = 0
+
+    def decoded_entries(self):
+        """Return ``(TextEntryKey, string_index)`` pairs for all entries."""
+        return [
+            (decode_entry_key(entry_unknown), string_index)
+            for entry_unknown, string_index in self.entries
+        ]
 
     def warn(self, message):
         # Temporary debug helper to track warning messages in metadata
@@ -54,10 +124,9 @@ class TextArchive(object):
         # Complete the header padding calculation
         self.header_padding = f.tell() - pre_header_skip_position
 
-        # Read entries
-        # Don't create them yet,
-        # since we want to store the string index instead of the offset
-        # and we can't figure out the string index until we've seen all the strings
+        # Read entries: each entry is (entry_unknown: uint32 packed key,
+        # string_offset: uint32). See module docstring & decode_entry_key().
+        # Store string index instead of raw offset once all strings are read.
         entry_unknowns = [0] * number_of_entries
         entry_string_offsets = [0] * number_of_entries
         for i in range(0, number_of_entries):
@@ -256,7 +325,7 @@ class TextArchive(object):
 
         try:
             data = json.loads(data.decode('utf-8'))
-        except:
+        except (ValueError, UnicodeDecodeError):
             raise Exception('File has invalid JSON data: %s' % file_path)
 
         # Populate the instance

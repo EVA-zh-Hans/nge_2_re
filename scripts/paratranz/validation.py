@@ -25,7 +25,8 @@ CJK_LATIN_SPACE_PATTERN = re.compile(
     r"[\u3400-\u9fff\uf900-\ufaff] [A-Za-z0-9]"
     r"|[A-Za-z0-9] [\u3400-\u9fff\uf900-\ufaff]"
 )
-ELLIPSIS_PUNCTUATION_PATTERN = re.compile(r"(?:……|…)[，。,.]|[，。,.](?:……|…)")
+ELLIPSIS_PUNCTUATION_PATTERN = re.compile(r"(?:……|…)[，。、,.]|[，。、,.](?:……|…)")
+INVALID_ELLIPSIS_TRAILER_PATTERN = re.compile(r"(?<!…)…[？?！!]|…[?!]")
 LAYOUT_SPACE_PATTERN = re.compile(r" {2,}")
 EVA_SPECIAL_CHARACTERS = frozenset("ΘΑΤΝΣＳ")
 
@@ -272,14 +273,14 @@ def check_ellipsis_style(context: CheckContext) -> list[ValidationIssue]:
     issues = []
     if (
         "..." in translation
-        or "…?" in translation
-        or "…？" in translation
+        or INVALID_ELLIPSIS_TRAILER_PATTERN.search(translation)
         or ELLIPSIS_PUNCTUATION_PATTERN.search(translation)
     ):
         issues.extend(
             _issue(
                 "ellipsis_style",
-                "Use Chinese ellipsis and do not combine it with commas or full stops",
+                "Use Chinese ellipsis …… without combining it with commas, "
+                "ideographic commas, full stops, single … before ？/！, or half-width ?/!",
                 "error",
             )
         )

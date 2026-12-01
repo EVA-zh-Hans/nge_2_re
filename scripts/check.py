@@ -80,11 +80,63 @@ def discover_translation_files(downloads_dir: Path) -> List[Tuple[Path, str]]:
         (downloads_dir / "evs_trans.json", "evs"),
         (downloads_dir / "utf8" / "memtalk.json", "text"),
     ]
-    patterns = (
-        ("utf8/free/**/*.json", "text"),
-        ("utf8/game/**/*.json", "text"),
-        ("utf8/EVS/cev/**/*.json", "evs"),
+    utf8_dir = downloads_dir / "utf8"
+    evs_group_dirs = ("a", "b2a", "b2s", "bb", "bs", "cev", "e", "f", "levent", "n", "tev")
+    refactor_dir = utf8_dir / "refactor"
+    refactor_bind_dirs = {"imtext", "btimtext"}
+    refactor_files = (
+        sorted(refactor_dir.rglob("*.json")) if refactor_dir.is_dir() else []
     )
+    root_evs_files = [
+        path
+        for group in evs_group_dirs
+        if (utf8_dir / group).is_dir()
+        for path in sorted((utf8_dir / group).rglob("*.json"))
+    ]
+    root_has_imtext = (utf8_dir / "imtext").is_dir() and any(
+        (utf8_dir / "imtext").rglob("*.json")
+    )
+    root_has_btimtext = (utf8_dir / "btimtext").is_dir() and any(
+        (utf8_dir / "btimtext").rglob("*.json")
+    )
+    refactor_has_evs = any(
+        path.relative_to(refactor_dir).parts[0] not in refactor_bind_dirs
+        for path in refactor_files
+    )
+    refactor_has_imtext = any(
+        path.relative_to(refactor_dir).parts[0] == "imtext"
+        for path in refactor_files
+    )
+    refactor_has_btimtext = any(
+        path.relative_to(refactor_dir).parts[0] == "btimtext"
+        for path in refactor_files
+    )
+
+    patterns = [
+        ("utf8/free/**/*.json", "text"),
+    ]
+    if root_has_imtext:
+        patterns.append(("utf8/imtext/**/*.json", "text"))
+    elif refactor_has_imtext:
+        patterns.append(("utf8/refactor/imtext/**/*.json", "text"))
+    else:
+        patterns.append(("utf8/game/imtext.json", "text"))
+
+    if root_has_btimtext:
+        patterns.append(("utf8/btimtext/**/*.json", "text"))
+    elif refactor_has_btimtext:
+        patterns.append(("utf8/refactor/btimtext/**/*.json", "text"))
+    else:
+        patterns.append(("utf8/game/btimtext.json", "text"))
+
+    if root_evs_files:
+        candidates.extend((path, "evs") for path in root_evs_files)
+    elif refactor_has_evs:
+        for path in refactor_files:
+            if path.relative_to(refactor_dir).parts[0] not in refactor_bind_dirs:
+                candidates.append((path, "evs"))
+    else:
+        patterns.append(("utf8/EVS/*/**/*.json", "evs"))
     for pattern, check_type in patterns:
         candidates.extend((path, check_type) for path in downloads_dir.glob(pattern))
 
