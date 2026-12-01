@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HGAR_DIRS = ("btdemo", "btface", "btl", "chara", "event", "face", "free", "game", "im", "map")
 TEXT_FILES = (Path("free/f2info.bin"), Path("free/f2tuto.bin"))
 BIND_FILES = (Path("btl/btimtext.bin"), Path("game/imtext.bin"))
+EVS_GROUP_DIRS = ("a", "b2a", "b2s", "bb", "bs", "cev", "e", "f", "levent", "n", "tev")
 
 
 @dataclass
@@ -109,15 +110,35 @@ class StreamBuilder:
         self.stats.timings[name] = time.perf_counter() - started
         print(f"{name}: {self.stats.timings[name]:.3f}s", flush=True)
 
+    def _evs_override_dirs(self) -> list[Path]:
+        utf8_dir = self.downloads / "utf8"
+        root_dirs = [utf8_dir / name for name in EVS_GROUP_DIRS if (utf8_dir / name).is_dir()]
+        if root_dirs:
+            return root_dirs
+        refactor_dir = utf8_dir / "refactor"
+        if refactor_dir.is_dir():
+            return [refactor_dir]
+        return [utf8_dir / "EVS"]
+
+    def _bind_translation_paths(self, name: str) -> list[Path]:
+        for candidate in (
+            self.downloads / "utf8" / name,
+            self.downloads / "utf8/refactor" / name,
+        ):
+            if candidate.is_dir():
+                files = sorted(candidate.glob("*.json"))
+                if files:
+                    return files
+        return [self.downloads / "utf8/game" / f"{name}.json"]
+
     def _validate_inputs(self) -> None:
         required = [
             self.source,
-            self.downloads / "evs_trans.json",
-            self.downloads / "utf8/EVS/cev",
+            *self._evs_override_dirs(),
             self.downloads / "utf8/free/info.json",
             self.downloads / "utf8/free/tuto.json",
-            self.downloads / "utf8/game/btimtext.json",
-            self.downloads / "utf8/game/imtext.json",
+            *self._bind_translation_paths("btimtext"),
+            *self._bind_translation_paths("imtext"),
             self.images,
         ]
         missing = [str(path) for path in required if not path.exists()]
@@ -126,14 +147,16 @@ class StreamBuilder:
 
     def _load_catalogs(self) -> None:
         generic_paths = [
-            self.downloads / "evs_trans.json",
             self.downloads / "utf8/free/info.json",
             self.downloads / "utf8/free/tuto.json",
-            self.downloads / "utf8/game/btimtext.json",
-            self.downloads / "utf8/game/imtext.json",
+            *self._bind_translation_paths("btimtext"),
+            *self._bind_translation_paths("imtext"),
         ]
+        evs_trans = self.downloads / "evs_trans.json"
+        if evs_trans.is_file():
+            generic_paths.insert(0, evs_trans)
         self.translations = TranslationCatalog.load(
-            generic_paths, self.downloads / "utf8/EVS/cev"
+            generic_paths, self._evs_override_dirs()
         )
         self.image_catalog = ImageCatalog.load(self.images)
 
@@ -331,15 +354,15 @@ class StreamBuilder:
                 "generic_translations_unmatched": sorted(
                     set(self.translations.generic) - self.translations.used_generic
                 ),
-                "cev_translations": len(self.translations.cev),
-                "cev_translations_matched": len(self.translations.used_cev),
-                "cev_translations_unmatched": [
+                "evs_translations": len(self.translations.evs),
+                "evs_translations_matched": len(self.translations.used_evs),
+                "evs_translations_unmatched": [
                     f"{name}:{index}"
                     for name, index in sorted(
-                        set(self.translations.cev) - self.translations.used_cev
+                        set(self.translations.evs) - self.translations.used_evs
                     )
                 ],
-                "cev_original_mismatches": self.translations.cev_original_mismatches,
+                "evs_original_mismatches": self.translations.evs_original_mismatches,
                 "translated_image_files": self.image_catalog.total_files,
                 "translated_images_unique": unique_images,
                 "translated_image_duplicates": self.image_catalog.duplicate_files,

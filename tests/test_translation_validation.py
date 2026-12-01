@@ -107,6 +107,38 @@ class TranslationRuleTests(unittest.TestCase):
             validate_translation("Hello", "", ()),
         )
 
+    def test_ellipsis_style_allows_six_dot_question_and_exclamation(self):
+        for ok_text in ("真嗣……？", "快逃……！", "什么？……算了", "………"):
+            issues = RULES.check(
+                CheckContext("…？", ok_text, "text"), ("ellipsis_style",)
+            )
+            self.assertEqual([], issues, f"Unexpected issue for {ok_text!r}")
+
+        for bad_text in (
+            "真嗣…？",
+            "快逃…！",
+            "真嗣……?",
+            "快逃……!",
+            "算了……、",
+            "算了、……",
+            "算了……，",
+            "算了……。",
+            "算了...",
+        ):
+            issues = RULES.check(
+                CheckContext("…？", bad_text, "text"), ("ellipsis_style",)
+            )
+            self.assertEqual(
+                ["error"],
+                [issue.severity for issue in issues],
+                f"Expected error for {bad_text!r}",
+            )
+
+        standalone_issues = RULES.check(
+            CheckContext("…", "…", "text"), ("ellipsis_style",)
+        )
+        self.assertEqual(["warning"], [issue.severity for issue in standalone_issues])
+
 
 class TranslationReportTests(unittest.TestCase):
     def test_batch_report_uses_shared_style_rules(self):

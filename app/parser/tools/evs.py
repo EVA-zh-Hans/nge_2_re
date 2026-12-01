@@ -398,7 +398,7 @@ FUNCTION_SAY_PARAMS = {
         }
     },
     "kaworu_silhouette": {
-        "id": 65,
+        "id": 66,
         "expression": {
             "black_shadow":                 1,
             "blue_sky_shadow":              2,

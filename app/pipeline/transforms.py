@@ -85,7 +85,7 @@ def transform_evs(
     for entry_index, (entry_type, parameters, original) in enumerate(wrapper.entries):
         translated = None
         if original is not None:
-            translated = catalog.cev_for(evs_name, entry_index, original)
+            translated = catalog.evs_for(evs_name, entry_index, original)
             if translated is None and original:
                 translated = catalog.generic_for(original)
         if translated:
