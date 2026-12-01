@@ -281,6 +281,7 @@ docker run -it --rm -v $(pwd):/app -w /app pspdev-dev
 * [PPSSPP](https://www.ppsspp.org/)
 * [PSPDev 工具链](https://pspdev.github.io/)
 * [ZhenjianYang/ZeroAoVoice-PSP](https://github.com/ZhenjianYang/ZeroAoVoice-PSP)
+* [Yggdrasill-Moe/Longinus](https://github.com/Yggdrasill-Moe/Longinus)
 * 全体参与汉化与校对的志愿者们 ❤️
 
 ## Star History
