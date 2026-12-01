@@ -142,16 +142,20 @@ Shift-JIS 编码后：
 
 ## 批量文件类型映射
 
-`make check_trans` 根据路径选择类型：
+`make check_trans` 根据路径选择类型（拆分目录按「根目录提升 → `utf8/refactor/` → 旧版目录」优先级自动回退）：
 
-| 文件 | 类型 |
-| --- | --- |
-| `eboot_trans.json` | `eboot` |
-| `evs_trans.json` | `evs` |
-| `utf8/EVS/cev/**/*.json` | `evs` |
-| `utf8/memtalk.json` | `text` |
-| `utf8/free/**/*.json` | `text` |
-| `utf8/game/**/*.json` | `text` |
+| 文件 | 类型 | 说明 |
+| --- | --- | --- |
+| `eboot_trans.json` | `eboot` | 合并后的 EBOOT 译文 |
+| `evs_trans.json` | `evs` | 旧版合并 EVS 译文（存在时检查） |
+| `utf8/{a,b2a,b2s,bb,bs,cev,e,f,levent,n,tev}/**/*.json` | `evs` | 根目录拆分 EVS 译文（优先） |
+| `utf8/refactor/<group>/**/*.json` | `evs` | 过渡期 `refactor/` 下拆分 EVS 译文（不含 `imtext`/`btimtext`） |
+| `utf8/EVS/*/**/*.json` | `evs` | 旧版 `utf8/EVS/` 下拆分 EVS 译文 |
+| `utf8/memtalk.json` | `text` | MemTalk 译文 |
+| `utf8/free/**/*.json` | `text` | `info.json` / `tuto.json` |
+| `utf8/imtext/**/*.json`、`utf8/btimtext/**/*.json` | `text` | 根目录拆分 BIND 译文（优先） |
+| `utf8/refactor/imtext/**/*.json`、`utf8/refactor/btimtext/**/*.json` | `text` | 过渡期 `refactor/` 下拆分 BIND 译文 |
+| `utf8/game/imtext.json`、`utf8/game/btimtext.json` | `text` | 旧版单文件 BIND 译文 |
 
 ## 增加规则
 
