@@ -4,10 +4,13 @@ on:
   push:
     branches: [ "*" ]
     tags: [ "*" ]
+  workflow_call:
 
 jobs:
   codeberg_mirror:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:

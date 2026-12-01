@@ -12,6 +12,12 @@ on:
         description: 'Build Name'
         required: false
         type: string
+  workflow_call:
+    inputs:
+      release_tag:
+        description: 'Release tag to build and publish'
+        required: true
+        type: string
 
 jobs:
   build-in-docker:
@@ -25,6 +31,7 @@ jobs:
     - name: Checkout Code
       uses: actions/checkout@v4
       with:
+        ref: ${{ inputs.release_tag || '' }}
         submodules: false  # 关闭自动 submodule
         fetch-depth: 0
         persist-credentials: false
@@ -182,6 +189,8 @@ jobs:
 
     # 8. Prepare release notes for tagged builds
     - name: Prepare Release Notes
+      env:
+        RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
       run: |
         python3 - <<'PY'
         from pathlib import Path
@@ -193,7 +202,7 @@ jobs:
         if len(iso_paths) != 2:
             raise SystemExit(f"Expected 2 patched ISOs, found {len(iso_paths)}: {iso_paths}")
 
-        ref_name = os.environ.get("GITHUB_REF_NAME", "unknown")
+        ref_name = os.environ.get("RELEASE_TAG") or os.environ.get("GITHUB_REF_NAME", "unknown")
         lines = [
             f"# NGE2 Translation Release {ref_name}",
             "",
@@ -225,7 +234,7 @@ jobs:
     name: Publish Release
     needs: build-in-docker
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
     permissions:
       contents: write
     steps:
@@ -250,8 +259,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          name: ${{ inputs.release_tag || github.ref_name }}
           body_path: release_assets/release_notes.md
           files: |
             release_assets/*.xdelta
@@ -260,7 +269,7 @@ jobs:
       - name: Create Codeberg Release
         env:
           CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
           test -n "$CODEBERG_TOKEN"
