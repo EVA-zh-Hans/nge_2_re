@@ -81,7 +81,22 @@ def discover_translation_files(downloads_dir: Path) -> List[Tuple[Path, str]]:
         (downloads_dir / "utf8" / "memtalk.json", "text"),
     ]
     utf8_dir = downloads_dir / "utf8"
-    evs_group_dirs = ("a", "b2a", "b2s", "bb", "bs", "cev", "e", "f", "levent", "n", "tev")
+    evs_group_dirs = (
+        "a",
+        "b2a",
+        "b2s",
+        "ba",
+        "bb",
+        "bk",
+        "bs",
+        "cev",
+        "d",
+        "e",
+        "f",
+        "levent",
+        "n",
+        "tev",
+    )
     refactor_dir = utf8_dir / "refactor"
     refactor_bind_dirs = {"imtext", "btimtext"}
     refactor_files = (

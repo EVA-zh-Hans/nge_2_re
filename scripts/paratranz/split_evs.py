@@ -1,9 +1,10 @@
 """Export all EVS scripts as unified per-EVS ParaTranz JSON files.
 
 Extracts dialogue structure strictly from the original game ``.evs`` files under
-``USRDIR/event/*.har`` and writes single-level group folders:
+``USRDIR/**/*.har`` (both ``event/`` and ``btl/``) and writes single-level group
+folders:
 
-    a/, b2a/, b2s/, bb/, bs/, cev/, e/, f/, levent/, n/, tev/
+    a/, b2a/, b2s/, ba/, bb/, bk/, bs/, cev/, d/, e/, f/, levent/, n/, tev/
 
 Existing ParaTranz translations are used only to populate ``translation`` and
 ``stage`` (preferring exact ``(evs_name, entry_index)`` matches first, then
@@ -35,15 +36,19 @@ ALL_GROUPS = (
     "a",
     "b2a",
     "b2s",
+    "ba",
     "bb",
+    "bk",
     "bs",
     "cev",
+    "d",
     "e",
     "f",
     "levent",
     "n",
     "tev",
 )
+AUX_FALLBACK_DIRS = frozenset({"imtext", "btimtext", "game", "free"})
 
 
 @dataclass(frozen=True)
@@ -116,18 +121,44 @@ def load_existing_translations(
     dict[str, dict[str, tuple[str, int]]],
     dict[str, tuple[str, int]],
 ]:
-    """Load existing translations from a ParaTranz zip or ``utf8/EVS`` dir.
+    """Load existing translations from a ParaTranz zip or ``utf8`` / ``utf8/EVS`` dir.
 
     Returns ``(by_position, by_group, fallback)`` with real newlines.
     """
     by_position: dict[tuple[str, int], MigratedTranslation] = {}
     by_group: dict[str, dict[str, tuple[str, int]]] = defaultdict(dict)
-    fallback: dict[str, tuple[str, int]] = {}
+    evs_fallback: dict[str, tuple[str, int]] = {}
+    aux_fallback: dict[str, tuple[str, int]] = {}
+    known_groups = set(ALL_GROUPS)
+
+    def _normalize_rel_parts(rel_parts: tuple[str, ...]) -> tuple[str, tuple[str, ...]] | None:
+        parts = rel_parts
+        if parts and parts[0] == "utf8":
+            parts = parts[1:]
+        if not parts:
+            return None
+        if parts[0] == "废弃":
+            parts = parts[1:]
+        if not parts:
+            return None
+        if parts[0] in ("EVS", "refactor"):
+            parts = parts[1:]
+        if not parts:
+            return None
+        if parts[0] in AUX_FALLBACK_DIRS:
+            return "aux", parts
+        if len(parts) == 1 or parts[0] in known_groups:
+            return "evs", parts
+        return None
 
     def _ingest(rel_parts: tuple[str, ...], items: list[dict]) -> None:
-        is_split = len(rel_parts) > 1
-        stem = Path(rel_parts[-1]).stem
-        group = rel_parts[0] if is_split else stem
+        normalized = _normalize_rel_parts(rel_parts)
+        if normalized is None:
+            return
+        kind, parts = normalized
+        is_split = kind == "evs" and len(parts) > 1
+        stem = Path(parts[-1]).stem
+        group = parts[0] if is_split else stem
         fallback_evs_name = stem if stem.lower().endswith(".evs") else f"{stem}.evs"
 
         for item in items:
@@ -151,6 +182,12 @@ def load_existing_translations(
             if not translation_str:
                 continue
 
+            if kind == "aux":
+                prev_aux = aux_fallback.get(original)
+                if prev_aux is None or stage > prev_aux[1]:
+                    aux_fallback[original] = (translation_str, stage)
+                continue
+
             if is_split:
                 pos_key = _parse_split_key(item, fallback_evs_name)
                 if pos_key is not None:
@@ -166,17 +203,16 @@ def load_existing_translations(
             if prev_group is None or stage > prev_group[1]:
                 by_group[group][original] = (translation_str, stage)
 
-            prev_fb = fallback.get(original)
+            prev_fb = evs_fallback.get(original)
             if prev_fb is None or stage > prev_fb[1]:
-                fallback[original] = (translation_str, stage)
+                evs_fallback[original] = (translation_str, stage)
 
     if source.is_file() and source.suffix.lower() == ".zip":
         with zipfile.ZipFile(source) as zf:
             for name in sorted(zf.namelist()):
-                if not name.startswith("utf8/EVS/") or not name.endswith(".json"):
+                if not name.startswith("utf8/") or not name.endswith(".json"):
                     continue
-                rel = name[len("utf8/EVS/") :]
-                rel_parts = tuple(rel.split("/"))
+                rel_parts = tuple(name.split("/"))
                 data = json.loads(zf.read(name).decode("utf-8"))
                 if isinstance(data, list):
                     _ingest(rel_parts, data)
@@ -189,6 +225,7 @@ def load_existing_translations(
     else:
         raise FileNotFoundError(f"translation source not found: {source}")
 
+    fallback = {**aux_fallback, **evs_fallback}
     return by_position, dict(by_group), fallback
 
 
@@ -200,9 +237,12 @@ def split_evs_files(
     clean: bool = False,
 ) -> dict[str, dict[str, int]]:
     """Export per-EVS JSON files into ``output_dir/<group>/<evs_stem>.json``."""
-    event_dir = usrdir / "event"
-    if not event_dir.is_dir():
-        raise FileNotFoundError(f"event directory not found: {event_dir}")
+    if not usrdir.is_dir():
+        raise FileNotFoundError(f"USRDIR directory not found: {usrdir}")
+
+    har_paths = sorted(usrdir.rglob("*.har"))
+    if not har_paths:
+        raise FileNotFoundError(f"no .har archives found under: {usrdir}")
 
     by_position, by_group, fallback = load_existing_translations(translation_source)
     selected_groups = set(groups)
@@ -216,9 +256,10 @@ def split_evs_files(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     stats: dict[str, dict[str, int]] = {}
-    seen_evs: set[str] = set()
+    seen_evs: dict[str, tuple[str, bytes]] = {}
 
-    for har_path in sorted(event_dir.rglob("*.har")):
+    for har_path in har_paths:
+        har_rel = har_path.relative_to(usrdir).as_posix()
         archive = HGArchive(None, [])
         archive.open(str(har_path))
         for entry in archive.files:
@@ -230,15 +271,21 @@ def split_evs_files(
             group = classify_evs_group(lower_name)
             if group not in selected_groups:
                 continue
-            if lower_name in seen_evs:
-                raise ValueError(f"duplicate EVS filename in event/: {lower_name}")
-            seen_evs.add(lower_name)
 
             content = (
                 decompress_hgar_entry(entry.content)
                 if entry.is_compressed
                 else entry.content
             )
+            previous = seen_evs.get(lower_name)
+            if previous is not None:
+                prev_har, prev_content = previous
+                if prev_content == content:
+                    continue
+                raise ValueError(
+                    f"conflicting duplicate EVS filename {lower_name}: {prev_har} vs {har_rel}"
+                )
+            seen_evs[lower_name] = (har_rel, content)
             wrapper = EvsWrapper()
             wrapper.open_bytes(content)
 
@@ -327,7 +374,7 @@ def parse_args() -> argparse.Namespace:
         "--usrdir",
         type=Path,
         default=ROOT / "temp/ULJS00064/PSP_GAME/USRDIR",
-        help="Extracted PSP_GAME/USRDIR directory containing event/*.har",
+        help="Extracted PSP_GAME/USRDIR directory containing event/ and btl/ .har files",
     )
     parser.add_argument(
         "--translations",
@@ -345,7 +392,7 @@ def parse_args() -> argparse.Namespace:
         "--groups",
         nargs="+",
         default=list(ALL_GROUPS),
-        help="EVS groups to export (default: all 11 groups including cev)",
+        help="EVS groups to export (default: all 14 groups including ba, bk, d, cev)",
     )
     parser.add_argument(
         "--clean",

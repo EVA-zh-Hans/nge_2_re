@@ -86,8 +86,6 @@ def transform_evs(
         translated = None
         if original is not None:
             translated = catalog.evs_for(evs_name, entry_index, original)
-            if translated is None and original:
-                translated = catalog.generic_for(original)
         if translated:
             entries.append((entry_type, parameters, translated))
             applied += 1

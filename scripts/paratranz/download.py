@@ -208,7 +208,22 @@ def process_utf8_json(dest_folder):
                     print(f"  Processed: {file_path}")
 
     utf8_root = os.path.join(dest_folder, "utf8")
-    evs_group_dirs = ("a", "b2a", "b2s", "bb", "bs", "cev", "e", "f", "levent", "n", "tev")
+    evs_group_dirs = (
+        "a",
+        "b2a",
+        "b2s",
+        "ba",
+        "bb",
+        "bk",
+        "bs",
+        "cev",
+        "d",
+        "e",
+        "f",
+        "levent",
+        "n",
+        "tev",
+    )
     bind_group_dirs = ("imtext", "btimtext")
 
     for group in evs_group_dirs:

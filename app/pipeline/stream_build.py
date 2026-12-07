@@ -30,7 +30,22 @@ ROOT = Path(__file__).resolve().parents[2]
 HGAR_DIRS = ("btdemo", "btface", "btl", "chara", "event", "face", "free", "game", "im", "map")
 TEXT_FILES = (Path("free/f2info.bin"), Path("free/f2tuto.bin"))
 BIND_FILES = (Path("btl/btimtext.bin"), Path("game/imtext.bin"))
-EVS_GROUP_DIRS = ("a", "b2a", "b2s", "bb", "bs", "cev", "e", "f", "levent", "n", "tev")
+EVS_GROUP_DIRS = (
+    "a",
+    "b2a",
+    "b2s",
+    "ba",
+    "bb",
+    "bk",
+    "bs",
+    "cev",
+    "d",
+    "e",
+    "f",
+    "levent",
+    "n",
+    "tev",
+)
 
 
 @dataclass
@@ -152,9 +167,6 @@ class StreamBuilder:
             *self._bind_translation_paths("btimtext"),
             *self._bind_translation_paths("imtext"),
         ]
-        evs_trans = self.downloads / "evs_trans.json"
-        if evs_trans.is_file():
-            generic_paths.insert(0, evs_trans)
         self.translations = TranslationCatalog.load(
             generic_paths, self._evs_override_dirs()
         )
