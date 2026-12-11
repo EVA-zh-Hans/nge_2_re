@@ -260,8 +260,8 @@ docker run -it --rm -v $(pwd):/app -w /app pspdev-dev
 | 职责 | 成员 |
 | --- | --- |
 | 统筹 | main_void、hanDragon20 |
-| 翻译 | pan1927412、hanDragon20、Frykte、Liana384、blabubble、Belfraw、Tianying.exe、カロモリモキナエ、Asuka、mel、Laolv000、zxlraw、yokuse |
-| 校对 | hanDragon20、Frykte、blabubble、Belfraw、カロモリモキナエ、Asuka、mel、Laolv000 |
+| 翻译 | hanDragon20、pan1927412、Frykte、SLGWORKER、Liana384、blabubble、Belfraw、Tianying.exe、カロモリモキナエ、Asuka、mel、Laolv000、zxlraw、yokuse、Langley_D |
+| 校对 | hanDragon20、Frykte、SLGWORKER、blabubble、Belfraw、カロモリモキナエ、Asuka、mel、Laolv000、Langley_D |
 | 程序 | main_void |
 | 美工 | main_void、Belfraw、Katsumi_Mole |
 

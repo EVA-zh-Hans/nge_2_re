@@ -2,9 +2,9 @@
 #pragma once
 
 #define STAFF_ROLL_EXTRA_ROW_BASE 214
-#define STAFF_ROLL_EXTRA_ROW_COUNT 46
+#define STAFF_ROLL_EXTRA_ROW_COUNT 53
 #define STAFF_ROLL_ATLAS_COUNT 3
-#define STAFF_ROLL_EXTRA_COMMAND_COUNT 48
+#define STAFF_ROLL_EXTRA_COMMAND_COUNT 52
 #define STAFF_ROLL_ORIGINAL_COMMAND_COUNT 196
 #define STAFF_ROLL_INSERT_INDEX 189
 #define STAFF_ROLL_EXTENDED_COMMAND_COUNT \
@@ -17,9 +17,9 @@ typedef struct StaffRollAtlasInfo {
 } StaffRollAtlasInfo;
 
 static const StaffRollAtlasInfo g_staffRollAtlases[STAFF_ROLL_ATLAS_COUNT] = {
-    {"staff21", 214, 19},
-    {"staff22", 233, 18},
-    {"staff23", 251, 9},
+    {"staff21", 214, 20},
+    {"staff22", 234, 18},
+    {"staff23", 252, 15},
 };
 
 static const StaffScrollCmd g_staffRollExtraCommands[STAFF_ROLL_EXTRA_COMMAND_COUNT] = {
@@ -40,35 +40,39 @@ static const StaffScrollCmd g_staffRollExtraCommands[STAFF_ROLL_EXTRA_COMMAND_CO
     {0x0000020Au, 226, 227},
     {0x0000020Au, 228, 229},
     {0x0000020Au, 230, 231},
+    {0x0000020Au, 232, 233},
+    {0x00000208u, 234, -1},
     {0x00000108u, -1, -1},
-    {0x00100208u, 232, -1},
+    {0x00100208u, 235, -1},
     {0x00000108u, -1, -1},
-    {0x0000020Au, 233, 234},
-    {0x0000020Au, 235, 236},
-    {0x0000020Au, 237, 238},
-    {0x00000208u, 239, -1},
+    {0x0000020Au, 236, 237},
+    {0x0000020Au, 238, 239},
+    {0x0000020Au, 240, 241},
+    {0x0000020Au, 242, 243},
+    {0x0000020Au, 244, 245},
     {0x00000108u, -1, -1},
-    {0x00100208u, 240, -1},
+    {0x00100208u, 246, -1},
     {0x00000108u, -1, -1},
-    {0x00000208u, 241, -1},
+    {0x00000208u, 247, -1},
     {0x00000108u, -1, -1},
-    {0x00100208u, 242, -1},
+    {0x00100208u, 248, -1},
     {0x00000108u, -1, -1},
-    {0x0000020Au, 243, 244},
-    {0x00000108u, -1, -1},
-    {0x00100208u, 245, -1},
-    {0x00000108u, -1, -1},
-    {0x0000020Au, 246, 247},
-    {0x0000020Au, 248, 249},
-    {0x00000108u, -1, -1},
-    {0x00100208u, 250, -1},
-    {0x00000108u, -1, -1},
+    {0x0000020Au, 249, 250},
     {0x00000208u, 251, -1},
     {0x00000108u, -1, -1},
     {0x00100208u, 252, -1},
     {0x00000108u, -1, -1},
     {0x0000020Au, 253, 254},
     {0x0000020Au, 255, 256},
-    {0x0000020Au, 257, 258},
-    {0x00000208u, 259, -1},
+    {0x00000108u, -1, -1},
+    {0x00100208u, 257, -1},
+    {0x00000108u, -1, -1},
+    {0x00000208u, 258, -1},
+    {0x00000108u, -1, -1},
+    {0x00100208u, 259, -1},
+    {0x00000108u, -1, -1},
+    {0x0000020Au, 260, 261},
+    {0x0000020Au, 262, 263},
+    {0x0000020Au, 264, 265},
+    {0x00000208u, 266, -1},
 };
