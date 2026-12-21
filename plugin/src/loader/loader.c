@@ -3,7 +3,6 @@
 #include <pspkernel.h>
 #include <pspthreadman.h>
 #include <pspmodulemgr.h>
-#include <pspge.h>
 #include <pspdisplay.h>
 #include <pspctrl.h>
 
@@ -57,7 +56,8 @@ static void clearFramebuffer(uint32_t *framebuffer, uint32_t color) {
 }
 
 static void initDisplay(void) {
-    uintptr_t vram_base = (uintptr_t)sceGeEdramGetAddr();
+    /* Fixed PSP CPU mapping for VRAM; no GE driver import is needed. */
+    const uintptr_t vram_base = 0x04000000u;
     vram_display_buffers[0] = (uint32_t *)vram_base;
     vram_display_buffers[1] = (uint32_t *)(vram_base + (uintptr_t)FRAME_BUFFER_BYTES);
     vram_draw_buffers[0] = (uint32_t *)(vram_base | 0x40000000u);
