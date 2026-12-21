@@ -1,12 +1,9 @@
 name: Monthly Release
 
-# Tags the latest main on the 26th of every month, bumping the minor version
+# Manually tags the latest main, bumping the minor version
 # of the newest vX.Y.Z-beta.N tag (v2.2.0-beta.1 -> v2.3.0-beta.1), then
 # invokes build.yml and mirror.yml via workflow_call using GITHUB_TOKEN (no PAT needed).
 on:
-  schedule:
-    # 26th of each month, 00:00 UTC
-    - cron: '0 0 26 * *'
   workflow_dispatch:
     inputs:
       tag:
