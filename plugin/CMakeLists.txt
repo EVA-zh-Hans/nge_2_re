@@ -70,7 +70,6 @@ set_property(SOURCE src/sceLibFont.S APPEND PROPERTY COMPILE_DEFINITIONS
 target_link_libraries(EBOOT PRIVATE
     pspdisplay_driver
     pspctrl_driver
-    pspge_driver
     pspkernel
 )
 
