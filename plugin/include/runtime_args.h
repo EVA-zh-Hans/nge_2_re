@@ -11,4 +11,5 @@
 typedef struct Eva2RuntimeStartArgs {
     SceUID boot_mid;
     u32 flags;
+    u32 game_base;
 } Eva2RuntimeStartArgs;

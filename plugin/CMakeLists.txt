@@ -1,26 +1,21 @@
 cmake_minimum_required(VERSION 3.10)
 
-# Set project name  
-project(EBOOT C ASM)
+# Set project name
+project(EVA2RT C ASM)
 
-# Check if DEBUG is set  
+# Check if DEBUG is set
 if(DEFINED DEBUG)
     add_definitions(-DPSPDEBUG)
 endif()
 
-# Define loader source files
-set(LOADER_SOURCES
-    src/loader/loader.c
-    src/loader/ui_draw.c
-    src/loader/image_display.c
-    src/bin/atlas.c
-)
-
-# Define runtime source files
+# Unified pure user-mode runtime + launcher menu PRX
 set(RUNTIME_SOURCES
     src/runtime/runtime_entry.c
     src/runtime/runtime_patch.c
     src/runtime/hook_write.c
+    src/loader/loader.c
+    src/loader/ui_draw.c
+    src/loader/image_display.c
     src/runtime/character_status_overlay.c
     src/runtime/character_status_overlay_core.c
     src/runtime/character_status_renderer.c
@@ -48,17 +43,15 @@ set(RUNTIME_SOURCES
     src/psputil.c
 )
 
-# Create PRX modules with exports
-add_prx_module(EBOOT ${LOADER_SOURCES} src/loader/exports_loader.exp)
+# Create PRX module with exports
 add_prx_module(EVA2RT ${RUNTIME_SOURCES} src/runtime/exports_runtime.exp)
 
-# Set compiler flags for C files only  
-target_compile_options(EBOOT PRIVATE -O2 -G0 -Wall)
+# Set compiler flags for C files only
 target_compile_options(EVA2RT PRIVATE -O2 -G0 -Wall -fno-pic)
 string(TIMESTAMP BUILD_YEAR "%Y")
-target_compile_definitions(EBOOT PRIVATE BUILD_YEAR=${BUILD_YEAR})
+target_compile_definitions(EVA2RT PRIVATE BUILD_YEAR=${BUILD_YEAR})
 
-# Set assembly flags for PSP import functions  
+# Set assembly flags for PSP import functions
 set_property(SOURCE src/sceLibFont.S APPEND PROPERTY COMPILE_DEFINITIONS
     F_sceLibFont_0000 # sceLibFont
     F_sceLibFont_0003 # sceFontGetFontInfo
@@ -66,32 +59,18 @@ set_property(SOURCE src/sceLibFont.S APPEND PROPERTY COMPILE_DEFINITIONS
     F_sceLibFont_0017 # sceFontNewLib
 )
 
-# Link all required libraries  
-target_link_libraries(EBOOT PRIVATE
-    pspdisplay_driver
-    pspctrl_driver
-    pspkernel
-)
-
+# Link all required user-mode libraries
 target_link_libraries(EVA2RT PRIVATE
     pspdisplay
     pspctrl
 )
 
-# Include directories  
-target_include_directories(EBOOT PRIVATE include)
+# Include directories
 target_include_directories(EVA2RT PRIVATE include src/runtime/patches/memtalk)
-
-add_custom_command(
-    TARGET EBOOT
-    POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE_DIR:EBOOT>/EBOOT.prx $<TARGET_FILE_DIR:EBOOT>/EBOOT.BIN
-    COMMENT "Creating EBOOT.BIN copy"
-)
 
 add_custom_command(
     TARGET EVA2RT
     POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE_DIR:EVA2RT>/EVA2RT.prx $<TARGET_FILE_DIR:EVA2RT>/EVA2RT.PRX
-    COMMENT "Creating EVA2RT.PRX copy"
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE_DIR:EVA2RT>/EVA2RT.prx $<TARGET_FILE_DIR:EVA2RT>/EVA2.PRX
+    COMMENT "Creating EVA2.PRX copy"
 )

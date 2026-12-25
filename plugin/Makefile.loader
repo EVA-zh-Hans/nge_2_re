@@ -1,5 +1,4 @@
-TARGET = EBOOT
-ATTR = BIN
+TARGET = EVA2LOAD
 
 OBJS = src/loader/loader.o src/loader/ui_draw.o src/loader/image_display.o\
  src/bin/atlas.o
@@ -9,8 +8,7 @@ CFLAGS = -O2 -G0 -Wall -DBUILD_YEAR=$(BUILD_YEAR)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
 LDFLAGS = -nostartfiles
 
-USE_KERNEL_LIBC = 1
-USE_KERNEL_LIBS = 1
+LIBS = -lpspdisplay -lpspctrl
 
 INCDIR = include
 
