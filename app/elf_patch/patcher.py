@@ -21,20 +21,31 @@ class TranslationHeader:
 
 
 class TranslationEntry:
-    STRUCT_FORMAT = "<II1024s"  # Little-endian, 2 unsigned ints and 1024 bytes
+    HEADER_FORMAT = "<IH"  # Little-endian: u32 offset, u16 size, followed by size bytes
+    HEADER_SIZE = struct.calcsize(HEADER_FORMAT)
+    MAX_BUFFER_SIZE = 1024
 
     def __init__(self, offset: int, size: int, buffer: bytes):
+        if size < 0 or size > self.MAX_BUFFER_SIZE:
+            raise ValueError(f"Entry size out of range (0..{self.MAX_BUFFER_SIZE}): {size}")
+        if len(buffer) != size:
+            raise ValueError(f"Entry buffer length {len(buffer)} != size {size}")
         self.offset = offset
         self.size = size
-        self.buffer = buffer.ljust(1024, b'\x00')[:1024]
+        self.buffer = bytes(buffer)
 
     @classmethod
-    def from_bytes(cls, data: bytes):
-        offset, size, buffer = struct.unpack(cls.STRUCT_FORMAT, data[:1032])
-        return cls(offset, size, buffer)
+    def from_bytes(cls, data: bytes, pos: int = 0) -> tuple["TranslationEntry", int]:
+        if pos + cls.HEADER_SIZE > len(data):
+            raise ValueError("Truncated EBTRANS entry header")
+        offset, size = struct.unpack_from(cls.HEADER_FORMAT, data, pos)
+        end = pos + cls.HEADER_SIZE + size
+        if end > len(data):
+            raise ValueError("Truncated EBTRANS entry payload")
+        return cls(offset, size, data[pos + cls.HEADER_SIZE : end]), end
 
     def to_bytes(self) -> bytes:
-        return struct.pack(self.STRUCT_FORMAT, self.offset, self.size, self.buffer)
+        return struct.pack(self.HEADER_FORMAT, self.offset, self.size) + self.buffer
 
 
 class Patcher:
@@ -86,7 +97,6 @@ class Patcher:
     @staticmethod
     def process_escape_sequences(text: str) -> bytes:
         """处理包含 \\xHH 转义序列的文本，转换为字节"""
-        import re
         result = bytearray()
         i = 0
         
