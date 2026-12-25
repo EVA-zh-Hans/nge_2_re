@@ -24,13 +24,10 @@ STAFF_ROLL_MANIFEST := ../resources/staff_roll/credits.json
 STAFF_ROLL_GENERATOR := ../scripts/staff/generate_staff_roll.py
 
 release: generate-assets
-	make -f Makefile.loader
 	make -f Makefile.runtime
 debug: generate-assets
-	make -f Makefile.loader DEBUG=1
 	make -f Makefile.runtime DEBUG=1
 clean: 
-	make -f Makefile.loader clean
 	make -f Makefile.runtime clean
 	rm -f EVA2LOAD.prx EBOOT.BIN
 	rm -f EVA2RT.prx

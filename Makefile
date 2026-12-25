@@ -116,10 +116,9 @@ plugin: generate_staff_roll
 	@echo "Building plugin..."
 	$(MAKE) -C plugin
 	@mkdir -p $(EXPORT_SYSDIR)
-	@echo "Copying EVA2LOAD.PRX to SYSDIR..."
-	@cp -r plugin/EVA2LOAD.prx $(EXPORT_SYSDIR)/EVA2LOAD.PRX
-	@echo "Copying EVA2RT.PRX to SYSDIR..."
-	@cp -r plugin/EVA2RT.prx $(EXPORT_SYSDIR)/EVA2RT.PRX
+	@echo "Copying EVA2.PRX to SYSDIR..."
+	@cp -r plugin/EVA2RT.prx $(EXPORT_SYSDIR)/EVA2.PRX
+	@rm -f $(EXPORT_SYSDIR)/EVA2LOAD.PRX $(EXPORT_SYSDIR)/EVA2RT.PRX
 
 pgftool:
 	@echo "Building pgftool..."

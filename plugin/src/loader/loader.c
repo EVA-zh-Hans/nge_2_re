@@ -1,26 +1,12 @@
-#include <pspsdk.h>
 #include <stdint.h>
 #include <pspkernel.h>
-#include <pspthreadman.h>
-#include <pspmodulemgr.h>
 #include <pspdisplay.h>
 #include <pspctrl.h>
 
+#include "loader_menu.h"
 #include "runtime_args.h"
 #include "ui_atlas.h"
 #include "image_display.h"
-
-/*
- * Pure user-mode launcher PRX (EVA2LOAD.PRX) invoked by the static trampoline
- * in EBOOT.BIN right before the game's main(). Because EBOOT.BIN is the
- * original game binary, it always loads at 0x08804000 with zero base shift
- * (keeping CWCheat codes compatible) and requires zero kernel privileges or
- * firmware-specific kernel NIDs. Returning 1 (PSP_MODULE_NO_RESIDENT) from
- * module_start lets the PSP automatically unload this launcher before the game
- * enters main().
- */
-PSP_MODULE_INFO("EVA2_LOADER", PSP_MODULE_USER, 1, 1);
-PSP_NO_CREATE_MAIN_THREAD();
 
 #define BUFFER_WIDTH 512
 #define BUFFER_HEIGHT 272
@@ -28,13 +14,14 @@ PSP_NO_CREATE_MAIN_THREAD();
 #define SCREEN_HEIGHT BUFFER_HEIGHT
 #define FRAME_BUFFER_BYTES (BUFFER_WIDTH * BUFFER_HEIGHT * (int)sizeof(uint32_t))
 
-#define PathRuntime "disc0:/PSP_GAME/SYSDIR/EVA2RT.PRX"
-#define DEFAULT_GAME_BASE 0x08804000u
 #define MENU_ITEM_COUNT 4
 #define MENU_ROW_GAP 24
 #define MENU_FIRST_Y 90
 #define STRINGIFY_VALUE(value) #value
 #define STRINGIFY(value) STRINGIFY_VALUE(value)
+#ifndef BUILD_YEAR
+#define BUILD_YEAR 2026
+#endif
 #define PROJECT_CREDIT "EVA2 汉化计划 2024-" STRINGIFY(BUILD_YEAR)
 
 static uint32_t *vram_display_buffers[2];
@@ -147,7 +134,7 @@ static void displaySplashImage(const char *filename, int width, int height, int 
     }
 }
 
-static void runLoader(u32 game_base)
+u32 Eva2Loader_RunMenu(void)
 {
     const char *labels[MENU_ITEM_COUNT] = {
         "自动跳过脉冲", "启用战斗调试菜单", "启用日常调试菜单", "60FPS"
@@ -200,49 +187,18 @@ static void runLoader(u32 game_base)
     displaySplashImage("disc0:/PSP_GAME/USRDIR/metadata.raw", 480, 272, 5000);
     clearDisplayForGame();
 
-    SceUID runtime_mid = sceKernelLoadModule(PathRuntime, 0, NULL);
-    if (runtime_mid >= 0) {
-        int status = 0;
-        Eva2RuntimeStartArgs runtime_args;
-        runtime_args.boot_mid = -1;
-        runtime_args.flags = 0;
-        runtime_args.game_base = game_base;
-        if (enable_pulse_autowin) {
-            runtime_args.flags |= EVA2_FLAG_PULSE_AUTOWIN;
-        }
-        if (enable_battle_debug) {
-            runtime_args.flags |= EVA2_FLAG_BATTLE_DEBUG;
-        }
-        if (enable_daily_debug) {
-            runtime_args.flags |= EVA2_FLAG_DAILY_DEBUG;
-        }
-        if (enable_60_fps) {
-            runtime_args.flags |= EVA2_FLAG_60_FPS;
-        }
-
-        sceKernelStartModule(runtime_mid, sizeof(runtime_args), &runtime_args, &status, NULL);
+    u32 flags = 0;
+    if (enable_pulse_autowin) {
+        flags |= EVA2_FLAG_PULSE_AUTOWIN;
     }
-}
-
-int module_start(SceSize args, void *argp)
-{
-    u32 game_base = DEFAULT_GAME_BASE;
-    if (args >= sizeof(u32) && argp) {
-        u32 passed_base = *(const u32 *)argp;
-        if (passed_base != 0) {
-            game_base = passed_base;
-        }
+    if (enable_battle_debug) {
+        flags |= EVA2_FLAG_BATTLE_DEBUG;
     }
-
-    runLoader(game_base);
-
-    /* Non-zero return triggers automatic unload (PSP_MODULE_NO_RESIDENT). */
-    return 1;
-}
-
-int module_stop(SceSize args, void *argp)
-{
-    (void)args;
-    (void)argp;
-    return 0;
+    if (enable_daily_debug) {
+        flags |= EVA2_FLAG_DAILY_DEBUG;
+    }
+    if (enable_60_fps) {
+        flags |= EVA2_FLAG_60_FPS;
+    }
+    return flags;
 }
