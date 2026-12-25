@@ -25,16 +25,14 @@ STAFF_ROLL_GENERATOR := ../scripts/staff/generate_staff_roll.py
 
 release: generate-assets
 	make -f Makefile.loader
-	mv EBOOT.prx EBOOT.BIN
 	make -f Makefile.runtime
 debug: generate-assets
 	make -f Makefile.loader DEBUG=1
-	mv EBOOT.prx EBOOT.BIN
 	make -f Makefile.runtime DEBUG=1
 clean: 
 	make -f Makefile.loader clean
 	make -f Makefile.runtime clean
-	rm -f EBOOT.BIN
+	rm -f EVA2LOAD.prx EBOOT.BIN
 	rm -f EVA2RT.prx
 	rm -rf $(GENERATED_DIR)
 cmake:

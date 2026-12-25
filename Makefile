@@ -116,8 +116,8 @@ plugin: generate_staff_roll
 	@echo "Building plugin..."
 	$(MAKE) -C plugin
 	@mkdir -p $(EXPORT_SYSDIR)
-	@echo "Copying EBOOT.BIN to SYSDIR..."
-	@cp -r plugin/EBOOT.BIN $(EXPORT_SYSDIR)/EBOOT.BIN
+	@echo "Copying EVA2LOAD.PRX to SYSDIR..."
+	@cp -r plugin/EVA2LOAD.prx $(EXPORT_SYSDIR)/EVA2LOAD.PRX
 	@echo "Copying EVA2RT.PRX to SYSDIR..."
 	@cp -r plugin/EVA2RT.prx $(EXPORT_SYSDIR)/EVA2RT.PRX
 
@@ -155,9 +155,11 @@ extract_sfo:
 		'$(TEMP_DIR)/ULJS$(GAME_ID).iso'
 
 decrypt_eboot: pspdecrypt
-	@echo "Decrypting EBOOT..."
-	@mkdir -p $(EXPORT_SYSDIR)
-	./$(TOOLS_DIR)/pspdecrypt '$(PSP_GAME_DIR)/SYSDIR/EBOOT.BIN' -o '$(EXPORT_SYSDIR)/BOOT.BIN'
+	@echo "Decrypting and patching EBOOT..."
+	@mkdir -p $(BUILD_DIR) $(EXPORT_SYSDIR)
+	./$(TOOLS_DIR)/pspdecrypt '$(PSP_GAME_DIR)/SYSDIR/EBOOT.BIN' -o '$(BUILD_DIR)/BOOT.BIN'
+	$(UV_RUN) -m app.elf_patch.boot_trampoline -i '$(BUILD_DIR)/BOOT.BIN' -o '$(EXPORT_SYSDIR)/EBOOT.BIN'
+	@rm -f '$(EXPORT_SYSDIR)/BOOT.BIN'
 
 copy_font:
 	@echo "Copying font files..."

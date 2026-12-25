@@ -49,14 +49,14 @@ set(RUNTIME_SOURCES
 )
 
 # Create PRX modules with exports
-add_prx_module(EBOOT ${LOADER_SOURCES} src/loader/exports_loader.exp)
+add_prx_module(EVA2LOAD ${LOADER_SOURCES} src/loader/exports_loader.exp)
 add_prx_module(EVA2RT ${RUNTIME_SOURCES} src/runtime/exports_runtime.exp)
 
 # Set compiler flags for C files only  
-target_compile_options(EBOOT PRIVATE -O2 -G0 -Wall)
+target_compile_options(EVA2LOAD PRIVATE -O2 -G0 -Wall)
 target_compile_options(EVA2RT PRIVATE -O2 -G0 -Wall -fno-pic)
 string(TIMESTAMP BUILD_YEAR "%Y")
-target_compile_definitions(EBOOT PRIVATE BUILD_YEAR=${BUILD_YEAR})
+target_compile_definitions(EVA2LOAD PRIVATE BUILD_YEAR=${BUILD_YEAR})
 
 # Set assembly flags for PSP import functions  
 set_property(SOURCE src/sceLibFont.S APPEND PROPERTY COMPILE_DEFINITIONS
@@ -67,10 +67,9 @@ set_property(SOURCE src/sceLibFont.S APPEND PROPERTY COMPILE_DEFINITIONS
 )
 
 # Link all required libraries  
-target_link_libraries(EBOOT PRIVATE
-    pspdisplay_driver
-    pspctrl_driver
-    pspkernel
+target_link_libraries(EVA2LOAD PRIVATE
+    pspdisplay
+    pspctrl
 )
 
 target_link_libraries(EVA2RT PRIVATE
@@ -79,14 +78,14 @@ target_link_libraries(EVA2RT PRIVATE
 )
 
 # Include directories  
-target_include_directories(EBOOT PRIVATE include)
+target_include_directories(EVA2LOAD PRIVATE include)
 target_include_directories(EVA2RT PRIVATE include src/runtime/patches/memtalk)
 
 add_custom_command(
-    TARGET EBOOT
+    TARGET EVA2LOAD
     POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE_DIR:EBOOT>/EBOOT.prx $<TARGET_FILE_DIR:EBOOT>/EBOOT.BIN
-    COMMENT "Creating EBOOT.BIN copy"
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE_DIR:EVA2LOAD>/EVA2LOAD.prx $<TARGET_FILE_DIR:EVA2LOAD>/EVA2LOAD.PRX
+    COMMENT "Creating EVA2LOAD.PRX copy"
 )
 
 add_custom_command(

@@ -11,13 +11,15 @@
 #include "image_display.h"
 
 /*
- * Run the loader as a pure kernel module (PSP_MODULE_KERNEL + USE_KERNEL_LIBS)
- * so it lives in kernel memory and never occupies user memory at 0x08804000.
- * BOOT.BIN and EVA2RT.PRX are both user-mode PRXs loaded via
- * ModuleMgrForKernel::sceKernelLoadModule, so BOOT.BIN lands at 0x08804000
- * with zero base-address shift.
+ * Pure user-mode launcher PRX (EVA2LOAD.PRX) invoked by the static trampoline
+ * in EBOOT.BIN right before the game's main(). Because EBOOT.BIN is the
+ * original game binary, it always loads at 0x08804000 with zero base shift
+ * (keeping CWCheat codes compatible) and requires zero kernel privileges or
+ * firmware-specific kernel NIDs. Returning 1 (PSP_MODULE_NO_RESIDENT) from
+ * module_start lets the PSP automatically unload this launcher before the game
+ * enters main().
  */
-PSP_MODULE_INFO("EBOOT_LOADER", PSP_MODULE_KERNEL, 1, 1);
+PSP_MODULE_INFO("EVA2_LOADER", PSP_MODULE_USER, 1, 1);
 PSP_NO_CREATE_MAIN_THREAD();
 
 #define BUFFER_WIDTH 512
@@ -26,8 +28,8 @@ PSP_NO_CREATE_MAIN_THREAD();
 #define SCREEN_HEIGHT BUFFER_HEIGHT
 #define FRAME_BUFFER_BYTES (BUFFER_WIDTH * BUFFER_HEIGHT * (int)sizeof(uint32_t))
 
-#define PathOldBoot "disc0:/PSP_GAME/SYSDIR/BOOT.BIN"
 #define PathRuntime "disc0:/PSP_GAME/SYSDIR/EVA2RT.PRX"
+#define DEFAULT_GAME_BASE 0x08804000u
 #define MENU_ITEM_COUNT 4
 #define MENU_ROW_GAP 24
 #define MENU_FIRST_Y 90
@@ -145,11 +147,8 @@ static void displaySplashImage(const char *filename, int width, int height, int 
     }
 }
 
-static int main_thread(SceSize args, void *argp)
+static void runLoader(u32 game_base)
 {
-    (void)args;
-    (void)argp;
-
     const char *labels[MENU_ITEM_COUNT] = {
         "自动跳过脉冲", "启用战斗调试菜单", "启用日常调试菜单", "60FPS"
     };
@@ -201,13 +200,13 @@ static int main_thread(SceSize args, void *argp)
     displaySplashImage("disc0:/PSP_GAME/USRDIR/metadata.raw", 480, 272, 5000);
     clearDisplayForGame();
 
-    SceUID eboot_mid = sceKernelLoadModule(PathOldBoot, 0, NULL);
-    if (eboot_mid >= 0) {
+    SceUID runtime_mid = sceKernelLoadModule(PathRuntime, 0, NULL);
+    if (runtime_mid >= 0) {
         int status = 0;
-        SceUID runtime_mid = sceKernelLoadModule(PathRuntime, 0, NULL);
         Eva2RuntimeStartArgs runtime_args;
-        runtime_args.boot_mid = eboot_mid;
+        runtime_args.boot_mid = -1;
         runtime_args.flags = 0;
+        runtime_args.game_base = game_base;
         if (enable_pulse_autowin) {
             runtime_args.flags |= EVA2_FLAG_PULSE_AUTOWIN;
         }
@@ -221,23 +220,24 @@ static int main_thread(SceSize args, void *argp)
             runtime_args.flags |= EVA2_FLAG_60_FPS;
         }
 
-        if (runtime_mid >= 0) {
-            sceKernelStartModule(runtime_mid, sizeof(runtime_args), &runtime_args, &status, NULL);
-        }
-
-        sceKernelStartModule(eboot_mid, 0, NULL, &status, NULL);
+        sceKernelStartModule(runtime_mid, sizeof(runtime_args), &runtime_args, &status, NULL);
     }
-
-    return sceKernelExitDeleteThread(0);
 }
 
 int module_start(SceSize args, void *argp)
 {
-    int th = sceKernelCreateThread("loader", main_thread, 0x1F, 0x4000, 0, 0);
-    if (th >= 0) {
-        sceKernelStartThread(th, args, argp);
+    u32 game_base = DEFAULT_GAME_BASE;
+    if (args >= sizeof(u32) && argp) {
+        u32 passed_base = *(const u32 *)argp;
+        if (passed_base != 0) {
+            game_base = passed_base;
+        }
     }
-    return 0;
+
+    runLoader(game_base);
+
+    /* Non-zero return triggers automatic unload (PSP_MODULE_NO_RESIDENT). */
+    return 1;
 }
 
 int module_stop(SceSize args, void *argp)
